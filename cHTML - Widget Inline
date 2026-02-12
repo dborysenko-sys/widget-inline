@@ -1,0 +1,407 @@
+<script>
+var hostname = '{{const - Widget Inline Hostname}}';
+var destination = '{{cjs - Widget Inline Destination}}';
+var medium = '{{const - Widget Inline Medium}}';
+var adults = ('{{dlv - Widget Inline Adults}}' !== 'undefined' && '{{dlv - Widget Inline Adults}}' !== '') ? '{{dlv - Widget Inline Adults}}' : '2';
+var children = ('{{dlv - Widget Inline Children}}' !== 'undefined' && '{{dlv - Widget Inline Children}}' !== '') ? '{{dlv - Widget Inline Children}}' : '0';
+var infants = ('{{dlv - Widget Inline Infants}}' !== 'undefined' && '{{dlv - Widget Inline Infants}}' !== '') ? '{{dlv - Widget Inline Infants}}' : '0';
+var start_date = ('{{dlv - Widget Inline StartDate}}' !== 'undefined' && '{{dlv - Widget Inline StartDate}}' !== '') ? '{{dlv - Widget Inline StartDate}}' : '10103036';
+var end_date = ('{{dlv - Widget Inline EndDate}}' !== 'undefined' && '{{dlv - Widget Inline EndDate}}' !== '') ? '{{dlv - Widget Inline EndDate}}' : '10103037';
+var injectPosition = ('{{regex - Widget Inject Position}}' !== 'undefined' && '{{regex - Widget Inject Position}}' !== '') ? '{{regex - Widget Inject Position}}' : '';
+
+function injectMediumParameter(container) {
+  if (!container) return;
+  
+  var links = container.querySelectorAll('a[href]');
+  links.forEach(function(link) {
+    var href = link.getAttribute('href');
+    if (href && href.indexOf('http') === 0) { 
+      try {
+        var url = new URL(href);
+        url.searchParams.set('medium', medium);
+        link.setAttribute('href', url.toString());
+      } catch (e) {
+        var separator = href.indexOf('?') !== -1 ? '&' : '?';
+        if (href.indexOf('medium=') === -1) {
+          link.setAttribute('href', href + separator + 'medium=' + medium);
+        }
+      }
+    }
+  });
+}
+
+function findWeatherBlock() {
+  return document.querySelector('.Weather');
+}
+
+function findMainContentContainer() {
+  var selectors = ['.main-col', '.content-col', '.primary-content', '.article-content', '.page-content', '.main-content', 'main', '#main', '.content', '.container', '.page-padding', 'article', '[role="main"]'];
+  
+  for (var i = 0; i < selectors.length; i++) {
+    var element = document.querySelector(selectors[i]);
+    if (element) return element;
+  }
+  
+  var contentElements = document.querySelectorAll('div, section, main, article');
+  var bestMatch = null, bestScore = 0;
+  
+  for (var j = 0; j < contentElements.length; j++) {
+    var el = contentElements[j];
+    var rect = el.getBoundingClientRect();
+    var className = el.className || '';
+    
+    if (className.indexOf('sidebar') !== -1 || className.indexOf('nav') !== -1 || className.indexOf('menu') !== -1 || className.indexOf('left-col') !== -1 || className.indexOf('right-col') !== -1) continue;
+    
+    var score = rect.width;
+    if (className.indexOf('main') !== -1 || className.indexOf('content') !== -1) score += 1000;
+    if (rect.width < window.innerWidth * 0.9) score += 500;
+    
+    if (score > bestScore && rect.width > 300) {
+      bestScore = score;
+      bestMatch = el;
+    }
+  }
+  
+  return bestMatch || document.body;
+}
+
+function getWidgetContainerWidth() {
+  // If custom inject position is specified, try to get its width
+  if (injectPosition) {
+    var customElement = document.querySelector(injectPosition);
+    if (customElement) {
+      var computedStyle = window.getComputedStyle(customElement);
+      var width = customElement.offsetWidth;
+      var paddingLeft = parseFloat(computedStyle.paddingLeft) || 0;
+      var paddingRight = parseFloat(computedStyle.paddingRight) || 0;
+      
+      return (width - paddingLeft - paddingRight) + 'px';
+    }
+  }
+  
+  // Fall back to weather block width calculation
+  var weatherBlock = findWeatherBlock();
+  if (!weatherBlock) {
+    return getMainContentWidth();
+  }
+  
+  var computedStyle = window.getComputedStyle(weatherBlock);
+  var width = weatherBlock.offsetWidth;
+  var paddingLeft = parseFloat(computedStyle.paddingLeft) || 0;
+  var paddingRight = parseFloat(computedStyle.paddingRight) || 0;
+  
+  return (width - paddingLeft - paddingRight) + 'px';
+}
+
+function getMainContentWidth() {
+  var mainContent = findMainContentContainer();
+  if (!mainContent) return '100%';
+  
+  var computedStyle = window.getComputedStyle(mainContent);
+  var width = mainContent.offsetWidth;
+  var paddingLeft = parseFloat(computedStyle.paddingLeft) || 0;
+  var paddingRight = parseFloat(computedStyle.paddingRight) || 0;
+  
+  return (width - paddingLeft - paddingRight) + 'px';
+}
+
+function updateWidgetWidth() {
+  var widgetContainer = document.getElementById('aw-inline-widget');
+  if (widgetContainer) {
+    var containerWidth = getWidgetContainerWidth();
+    widgetContainer.style.width = containerWidth;
+    widgetContainer.style.maxWidth = containerWidth;
+  }
+}
+
+function optimizeWidgetStyling(container) {
+  // Get page styles once
+  var pageH2 = document.querySelector('h2');
+  var pageH3 = document.querySelector('h3');
+  var pageBody = document.body;
+  
+  // Convert and style main heading
+  var widgetHeading = container.querySelector('.tours-widget__header-heading');
+  if (widgetHeading) {
+    if (widgetHeading.tagName.toLowerCase() !== 'h2') {
+      var h2 = document.createElement('h2');
+      h2.innerHTML = widgetHeading.innerHTML;
+      h2.className = widgetHeading.className;
+      widgetHeading.parentNode.replaceChild(h2, widgetHeading);
+      widgetHeading = h2;
+    }
+    
+    // Apply page h2 styles
+    if (pageH2) {
+      var h2Styles = window.getComputedStyle(pageH2);
+      widgetHeading.style.setProperty('font-family', h2Styles.fontFamily, 'important');
+      widgetHeading.style.setProperty('font-size', h2Styles.fontSize, 'important');
+      widgetHeading.style.setProperty('font-weight', h2Styles.fontWeight, 'important');
+      widgetHeading.style.setProperty('line-height', h2Styles.lineHeight, 'important');
+      widgetHeading.style.setProperty('color', h2Styles.color, 'important');
+      widgetHeading.style.setProperty('text-align', 'left', 'important');
+      widgetHeading.style.setProperty('margin', h2Styles.margin, 'important');
+      widgetHeading.style.setProperty('padding', h2Styles.padding, 'important');
+    }
+    
+    // Accessibility
+    widgetHeading.setAttribute('role', 'heading');
+    widgetHeading.setAttribute('aria-level', '2');
+  }
+  
+  // Convert and style card titles
+  var cardTitles = container.querySelectorAll('.tours-widget__tour-title');
+  cardTitles.forEach(function(title, index) {
+    if (title.tagName.toLowerCase() !== 'h3') {
+      var h3 = document.createElement('h3');
+      h3.innerHTML = title.innerHTML;
+      h3.className = title.className;
+      if (title.href) h3.href = title.href;
+      if (title.target) h3.target = title.target;
+      if (title.rel) h3.rel = title.rel;
+      title.parentNode.replaceChild(h3, title);
+      title = h3;
+    }
+    
+    // Apply page h3 styles
+    if (pageH3) {
+      var h3Styles = window.getComputedStyle(pageH3);
+      title.style.setProperty('font-family', h3Styles.fontFamily, 'important');
+      title.style.setProperty('font-size', h3Styles.fontSize, 'important');
+      title.style.setProperty('font-weight', h3Styles.fontWeight, 'important');
+      title.style.setProperty('line-height', h3Styles.lineHeight, 'important');
+    }
+    
+    // Accessibility
+    title.setAttribute('role', 'heading');
+    title.setAttribute('aria-level', '3');
+    title.setAttribute('id', 'tour-title-' + index);
+  });
+  
+  // Style buttons with page font
+  if (pageBody) {
+    var bodyStyles = window.getComputedStyle(pageBody);
+    var buttons = container.querySelectorAll('.tours-widget__tour-link, .tours-widget__footer-link');
+    buttons.forEach(function(button, index) {
+      button.style.setProperty('font-family', bodyStyles.fontFamily, 'important');
+      
+      // Accessibility for buttons
+      button.setAttribute('tabindex', '0');
+      if (!button.getAttribute('aria-label')) {
+        if (button.classList.contains('tours-widget__footer-link')) {
+          button.setAttribute('aria-label', 'View more experiences');
+        } else {
+          button.setAttribute('aria-label', 'Learn more about this tour');
+        }
+      }
+      button.setAttribute('role', 'button');
+      
+      // Add keyboard event handlers for buttons
+      button.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          button.click();
+        }
+      });
+    });
+  }
+  
+  // Fix header alignment
+  var headerContainer = container.querySelector('.tours-widget__header');
+  if (headerContainer) {
+    headerContainer.style.setProperty('justify-content', 'flex-start', 'important');
+    headerContainer.style.setProperty('text-align', 'left', 'important');
+  }
+  
+  // Add accessibility to tour cards
+  var tourCards = container.querySelectorAll('.tours-widget__tour');
+  tourCards.forEach(function(card, index) {
+    card.setAttribute('role', 'article');
+    card.setAttribute('aria-labelledby', 'tour-title-' + index);
+    
+    // Add keyboard navigation to covering links
+    var coveringLink = card.querySelector('.tours-widget__tour-covering-link');
+    if (coveringLink) {
+      coveringLink.setAttribute('aria-labelledby', 'tour-title-' + index);
+      coveringLink.setAttribute('tabindex', '0');
+      coveringLink.setAttribute('role', 'link');
+    }
+    
+    // Make individual action links keyboard accessible
+    var actionLink = card.querySelector('.tours-widget__tour-title');
+    if (actionLink && actionLink.tagName.toLowerCase() === 'h3') {
+      actionLink.setAttribute('tabindex', '0');
+      actionLink.setAttribute('role', 'link');
+      
+      // Add keyboard event handlers
+      actionLink.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (coveringLink) {
+            coveringLink.click();
+          }
+        }
+      });
+    }
+  });
+  
+  // Add accessibility to widget container
+  var widget = container.querySelector('.tours-widget');
+  if (widget) {
+    widget.setAttribute('role', 'region');
+    widget.setAttribute('aria-label', 'Auckland tour recommendations');
+    widget.setAttribute('tabindex', '0');
+  }
+  
+  // Ensure all interactive elements have proper tab order
+  var allInteractiveElements = container.querySelectorAll('a, button, [role="button"], [role="link"]');
+  allInteractiveElements.forEach(function(element, index) {
+    if (!element.hasAttribute('tabindex')) {
+      element.setAttribute('tabindex', '0');
+    }
+  });
+}
+
+function insertInlineWidget() {
+  if (document.getElementById('aw-inline-widget')) return null;
+  
+  var containerWidth = getWidgetContainerWidth();
+  var widgetContainer = document.createElement('div');
+  widgetContainer.id = 'aw-inline-widget';
+  widgetContainer.className = 'page-padding destination-page';
+  widgetContainer.style.cssText = 'padding: 0; margin: 0 auto; width: 100%; max-width: ' + containerWidth + '; box-sizing: border-box;';
+  widgetContainer.innerHTML = '<div><div id="tours-widget" style="min-width:320px;min-height:180px;width:100%;"></div></div>';
+  
+  // Check if custom injection position is specified and element exists
+  if (injectPosition) {
+    var customElement = document.querySelector(injectPosition);
+    if (customElement) {
+      customElement.parentNode.insertBefore(widgetContainer, customElement);
+      return widgetContainer.querySelector('#tours-widget');
+    }
+  }
+  
+  // Fall back to original logic if custom position not found or not specified
+  var weatherSection = document.querySelector('.Weather');
+  var mainContentCol = document.querySelector('.main-col');
+  var separator = document.querySelector('.separator-1');
+  var footer = document.querySelector('footer');
+  
+  if (weatherSection) {
+    if (mainContentCol && mainContentCol.contains(weatherSection)) {
+      weatherSection.parentNode.insertBefore(widgetContainer, weatherSection);
+    } else {
+      weatherSection.parentNode.insertBefore(widgetContainer, weatherSection);
+    }
+  } else if (mainContentCol) {
+    var colSeparator = mainContentCol.querySelector('.separator-1');
+    var assistance = mainContentCol.querySelector('.assistance');
+    
+    if (colSeparator) {
+      colSeparator.parentNode.insertBefore(widgetContainer, colSeparator);
+    } else if (assistance && assistance.nextSibling) {
+      assistance.parentNode.insertBefore(widgetContainer, assistance.nextSibling);
+    } else if (assistance) {
+      assistance.parentNode.appendChild(widgetContainer);
+    } else {
+      mainContentCol.appendChild(widgetContainer);
+    }
+  } else if (separator) {
+    separator.parentNode.insertBefore(widgetContainer, separator);
+  } else if (footer) {
+    footer.parentNode.insertBefore(widgetContainer, footer);
+  } else {
+    findMainContentContainer().appendChild(widgetContainer);
+  }
+  
+  return widgetContainer.querySelector('#tours-widget');
+}
+
+var hiddenWidget = document.createElement('div');
+hiddenWidget.id = 'aw-widget-hidden';
+hiddenWidget.style = 'display:none;';
+hiddenWidget.innerHTML = '<div id="tours-widget"></div>';
+document.body.appendChild(hiddenWidget);
+
+(function (w,d,s,o,f,js,fjs) {
+  w['ancillaryWidget']=o;w[o] = w[o] || function () { (w[o].q = w[o].q || []).push(arguments) };
+  js = d.createElement(s), fjs = d.getElementsByTagName(s)[0];
+  js.id = o; js.src = hostname + '/ancillary-widget.js'; js.async = 1; fjs.parentNode.insertBefore(js, fjs);
+}(window, document, 'script', 'aw', hostname + '/ancillary-widget.js'));
+
+var timeout = 5000;
+var widgetContainer = hiddenWidget.querySelector('#tours-widget');
+var observer = new MutationObserver(function(mutations) {
+  if (widgetContainer.innerHTML.trim()) {
+    observer.disconnect();
+    
+    injectMediumParameter(widgetContainer);
+    
+    var inlineWidgetElement = insertInlineWidget();
+    
+    if (inlineWidgetElement) {
+      inlineWidgetElement.innerHTML = widgetContainer.innerHTML;
+      
+      injectMediumParameter(inlineWidgetElement);
+      
+      // Enhanced CSS with optimized selectors and focus styles
+      var style = document.createElement('style');
+      style.innerHTML = '#aw-inline-widget { transition: opacity 0.3s ease-in-out; opacity: 0; } ' +
+        '#aw-inline-widget.loaded { opacity: 1; } ' +
+        '#tours-widget { width: 100%; } ' +
+        '#aw-inline-widget .tours-widget__header, #aw-inline-widget .tours-widget__header-heading, #tours-widget .tours-widget__header-heading { text-align: left !important; justify-content: flex-start !important; } ' +
+        '#aw-inline-widget *:focus, #tours-widget *:focus { outline: 2px solid #005fcc; outline-offset: 2px; border-radius: 3px; } ' +
+        '#aw-inline-widget .tours-widget__tour-covering-link:focus, #tours-widget .tours-widget__tour-covering-link:focus { outline: 3px solid #005fcc; outline-offset: 3px; border-radius: 8px; } ' +
+        '#aw-inline-widget .tours-widget__tour-title:focus, #tours-widget .tours-widget__tour-title:focus { outline: 2px solid #005fcc; outline-offset: 2px; border-radius: 4px; background-color: rgba(0, 95, 204, 0.1); } ' +
+        '#aw-inline-widget .tours-widget__tour-link:focus, #aw-inline-widget .tours-widget__footer-link:focus, #tours-widget .tours-widget__tour-link:focus, #tours-widget .tours-widget__footer-link:focus { outline: 2px solid #005fcc; outline-offset: 2px; box-shadow: 0 0 0 3px rgba(0, 95, 204, 0.2); } ' +
+        '@media (max-width: 700px) { #aw-inline-widget { width: calc(100% - 16px) !important; max-width: calc(100% - 16px) !important; } #tours-widget { min-width: 0 !important; min-height: 160px !important; } }';
+      document.head.appendChild(style);
+      
+      // Apply all optimizations
+      setTimeout(function() {
+        optimizeWidgetStyling(inlineWidgetElement);
+        
+        var widget = document.getElementById('aw-inline-widget');
+        if (widget) widget.classList.add('loaded');
+      }, 100);
+      
+      // Simplified resize handling
+      var resizeTimeout;
+      window.addEventListener('resize', function() {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(updateWidgetWidth, 250);
+      });
+      
+      // Simple content change observer
+      var contentObserver = new MutationObserver(function() {
+        injectMediumParameter(inlineWidgetElement);
+        optimizeWidgetStyling(inlineWidgetElement);
+      });
+      contentObserver.observe(inlineWidgetElement, { childList: true, subtree: true });
+    }
+    
+    if (document.body.contains(hiddenWidget)) {
+      document.body.removeChild(hiddenWidget);
+    }
+  }
+});
+
+observer.observe(widgetContainer, { childList: true, subtree: true });
+
+setTimeout(function() {
+  observer.disconnect();
+  if (document.body.contains(hiddenWidget)) {
+    document.body.removeChild(hiddenWidget);
+  }
+}, timeout);
+
+window.aw = window.aw || function(){ (window.aw.q = window.aw.q || []).push(arguments) };
+aw('init', {
+  destination: destination,
+  adults: adults,
+  children: children,
+  infants: infants,
+  start_date: start_date,
+  end_date: end_date
+});
+</script>
